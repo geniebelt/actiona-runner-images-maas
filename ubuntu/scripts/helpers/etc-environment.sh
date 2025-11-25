@@ -5,7 +5,7 @@
 ################################################################################
 
 # NB: sed expression use '%' as a delimiter in order to simplify handling
-#     values containg slashes (i.e. directory path)
+#     values containing slashes (i.e. directory path)
 #     The values containing '%' will break the functions
 
 get_etc_environment_variable() {
@@ -27,7 +27,7 @@ replace_etc_environment_variable() {
     local variable_value=$2
 
     # modify /etc/environemnt in place by replacing a string that begins with variable_name
-    sudo sed -i -e "s%^${variable_name}=.*$%${variable_name}=\"${variable_value}\"%" /etc/environment
+    sudo sed -i -e "s%^${variable_name}=.*$%${variable_name}=${variable_value}%" /etc/environment
 }
 
 set_etc_environment_variable() {

@@ -5,8 +5,6 @@
 ##  Caveat: Brew MUST NOT be used to install any tool during the image build to avoid dependencies, which may come along with the tool
 ################################################################################
 
-touch /.dockerenv
-
 # Source the helpers
 source $HELPER_SCRIPTS/etc-environment.sh
 source $HELPER_SCRIPTS/install.sh
@@ -14,7 +12,7 @@ source $HELPER_SCRIPTS/install.sh
 # Install the Homebrew on Linux
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install.sh)"
 
-# Invoke shellenv to make brew available during runnig session
+# Invoke shellenv to make brew available during running session
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 
 set_etc_environment_variable HOMEBREW_NO_AUTO_UPDATE 1
@@ -29,7 +27,5 @@ gfortran=$(brew --prefix)/bin/gfortran
 if [[ -e $gfortran ]]; then
     rm $gfortran
 fi
-
-rm -f /.dockerenv
 
 invoke_tests "Tools" "Homebrew"

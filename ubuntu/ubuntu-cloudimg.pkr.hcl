@@ -7,6 +7,14 @@ locals {
     "amd64" = "OVMF"
     "arm64" = "AAVMF"
   }
+  uefi_code = {
+    "amd64" = "OVMF_CODE_4M.fd"
+    "arm64" = "AAVMF_CODE.fd"
+  }
+  uefi_vars = {
+    "amd64" = "OVMF_VARS_4M.fd"
+    "arm64" = "AAVMF_VARS.fd"
+  }
   qemu_machine = {
     "amd64" = "ubuntu,accel=kvm"
     "arm64" = "virt"
@@ -29,7 +37,7 @@ source "null" "dependencies" {
 
 source "qemu" "cloudimg" {
   boot_wait      = "2s"
-  cpus           = 10
+  cpus           = 4
   disk_image     = true
   disk_size      = "140G"
   format         = "qcow2"
@@ -37,7 +45,7 @@ source "qemu" "cloudimg" {
   http_directory = var.http_directory
   iso_checksum   = "file:https://cloud-images.ubuntu.com/${var.ubuntu_series}/current/SHA256SUMS"
   iso_url        = "https://cloud-images.ubuntu.com/${var.ubuntu_series}/current/${var.ubuntu_series}-server-cloudimg-${var.architecture}.img"
-  memory         = 8192
+  memory         = 6144
   qemu_binary    = "qemu-system-${lookup(local.qemu_arch, var.architecture, "")}"
   qemu_img_args {
     create = ["-F", "qcow2"]
@@ -46,8 +54,8 @@ source "qemu" "cloudimg" {
     ["-machine", "${lookup(local.qemu_machine, var.architecture, "")}"],
     ["-cpu", "${lookup(local.qemu_cpu, var.architecture, "")}"],
     ["-device", "virtio-gpu-pci"],
-    ["-drive", "if=pflash,format=raw,id=ovmf_code,readonly=on,file=/usr/share/${lookup(local.uefi_imp, var.architecture, "")}/${lookup(local.uefi_imp, var.architecture, "")}_CODE.fd"],
-    ["-drive", "if=pflash,format=raw,id=ovmf_vars,file=${lookup(local.uefi_imp, var.architecture, "")}_VARS.fd"],
+    ["-drive", "if=pflash,format=raw,id=ovmf_code,readonly=on,file=/usr/share/${lookup(local.uefi_imp, var.architecture, "")}/${lookup(local.uefi_code, var.architecture, "")}"],
+    ["-drive", "if=pflash,format=raw,id=ovmf_vars,file=${lookup(local.uefi_vars, var.architecture, "")}"],
     ["-drive", "file=output-cloudimg/packer-cloudimg,format=qcow2"],
     ["-drive", "file=seeds-cloudimg.iso,format=raw"]
   ]
@@ -66,7 +74,7 @@ build {
 
   provisioner "shell-local" {
     inline = [
-      "cp /usr/share/${lookup(local.uefi_imp, var.architecture, "")}/${lookup(local.uefi_imp, var.architecture, "")}_VARS.fd ${lookup(local.uefi_imp, var.architecture, "")}_VARS.fd",
+      "cp /usr/share/${lookup(local.uefi_imp, var.architecture, "")}/${lookup(local.uefi_vars, var.architecture, "")} ${lookup(local.uefi_vars, var.architecture, "")}",
       "cloud-localds seeds-cloudimg.iso user-data-cloudimg meta-data"
     ]
     inline_shebang = "/bin/bash -e"
@@ -118,13 +126,18 @@ build {
     inline          = ["mkdir ${var.image_folder}", "chmod 777 ${var.image_folder}"]
   }
 
+  provisioner "file" {
+    destination = "${var.helper_script_folder}"
+    source      = "${path.root}/scripts/helpers"
+  }
+
   provisioner "shell" {
     execute_command = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
     script          = "${path.root}/scripts/build/configure-apt-mock.sh"
   }
 
   provisioner "shell" {
-    environment_vars = ["DEBIAN_FRONTEND=noninteractive"]
+    environment_vars = ["HELPER_SCRIPTS=${var.helper_script_folder}", "DEBIAN_FRONTEND=noninteractive"]
     execute_command  = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
     scripts          = [
       "${path.root}/scripts/build/install-ms-repos.sh",
@@ -136,11 +149,6 @@ build {
   provisioner "shell" {
     execute_command = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
     script          = "${path.root}/scripts/build/configure-limits.sh"
-  }
-
-  provisioner "file" {
-    destination = "${var.helper_script_folder}"
-    source      = "${path.root}/scripts/helpers"
   }
 
   provisioner "file" {
@@ -164,7 +172,7 @@ build {
 
   provisioner "file" {
     destination = "${var.installer_script_folder}/toolset.json"
-    source      = "${path.root}/toolsets/toolset-2204.json"
+    source      = "${path.root}/toolsets/toolset-2404.json"
   }
 
   provisioner "shell" {
@@ -225,7 +233,6 @@ build {
       "${path.root}/scripts/build/install-codeql-bundle.sh",
       "${path.root}/scripts/build/install-container-tools.sh",
       "${path.root}/scripts/build/install-dotnetcore-sdk.sh",
-      "${path.root}/scripts/build/install-erlang.sh",
       "${path.root}/scripts/build/install-firefox.sh",
       "${path.root}/scripts/build/install-microsoft-edge.sh",
       "${path.root}/scripts/build/install-gcc-compilers.sh",
@@ -237,13 +244,11 @@ build {
       "${path.root}/scripts/build/install-google-cloud-cli.sh",
       "${path.root}/scripts/build/install-haskell.sh",
       "${path.root}/scripts/build/install-heroku.sh",
-      "${path.root}/scripts/build/install-hhvm.sh",
       "${path.root}/scripts/build/install-java-tools.sh",
       "${path.root}/scripts/build/install-kubernetes-tools.sh",
       "${path.root}/scripts/build/install-oc-cli.sh",
       "${path.root}/scripts/build/install-leiningen.sh",
       "${path.root}/scripts/build/install-miniconda.sh",
-      "${path.root}/scripts/build/install-mono.sh",
       "${path.root}/scripts/build/install-kotlin.sh",
       "${path.root}/scripts/build/install-mysql.sh",
       "${path.root}/scripts/build/install-mssql-tools.sh",
@@ -253,7 +258,6 @@ build {
       "${path.root}/scripts/build/install-nodejs.sh",
       "${path.root}/scripts/build/install-bazel.sh",
       "${path.root}/scripts/build/install-oras-cli.sh",
-      "${path.root}/scripts/build/install-phantomjs.sh",
       "${path.root}/scripts/build/install-php.sh",
       "${path.root}/scripts/build/install-postgresql.sh",
       "${path.root}/scripts/build/install-pulumi.sh",
@@ -267,17 +271,17 @@ build {
       "${path.root}/scripts/build/install-packer.sh",
       "${path.root}/scripts/build/install-vcpkg.sh",
       "${path.root}/scripts/build/configure-dpkg.sh",
-      "${path.root}/scripts/build/install-mongodb.sh",
       "${path.root}/scripts/build/install-yq.sh",
       "${path.root}/scripts/build/install-android-sdk.sh",
       "${path.root}/scripts/build/install-pypy.sh",
       "${path.root}/scripts/build/install-python.sh",
-      "${path.root}/scripts/build/install-zstd.sh"
+      "${path.root}/scripts/build/install-zstd.sh",
+      "${path.root}/scripts/build/install-ninja.sh"
     ]
   }
 
   provisioner "shell" {
-    environment_vars = ["HELPER_SCRIPTS=${var.helper_script_folder}", "INSTALLER_SCRIPT_FOLDER=${var.installer_script_folder}", "DOCKERHUB_LOGIN=${var.dockerhub_login}", "DOCKERHUB_PASSWORD=${var.dockerhub_password}"]
+    environment_vars = ["HELPER_SCRIPTS=${var.helper_script_folder}", "INSTALLER_SCRIPT_FOLDER=${var.installer_script_folder}", "DOCKERHUB_LOGIN=${var.dockerhub_login}", "DOCKERHUB_PASSWORD=${var.dockerhub_password}", "DOCKERHUB_PULL_IMAGES=NO"]
     execute_command  = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
     scripts          = ["${path.root}/scripts/build/install-docker.sh", "${path.root}/scripts/build/install-docker-compose.sh"]
   }
@@ -333,7 +337,7 @@ build {
   }
 
   provisioner "file" {
-    destination = "${path.root}/Ubuntu2204-Readme.md"
+    destination = "${path.root}/Ubuntu2404-Readme.md"
     direction   = "download"
     source      = "${var.image_folder}/software-report.md"
   }
@@ -350,14 +354,20 @@ build {
     scripts          = ["${path.root}/scripts/build/configure-system.sh"]
   }
 
+  provisioner "shell" {
+    environment_vars = ["HELPER_SCRIPTS=${var.helper_script_folder}"]
+    execute_command  = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
+    scripts          = ["${path.root}/scripts/build/post-build-validation.sh"]
+  }
+
   provisioner "file" {
     destination = "/tmp/"
-    source      = "${path.root}/assets/ubuntu2204.conf"
+    source      = "${path.root}/assets/ubuntu2404.conf"
   }
 
   provisioner "shell" {
     execute_command = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
-    inline          = ["mkdir -p /etc/vsts", "cp /tmp/ubuntu2204.conf /etc/vsts/machine_instance.conf"]
+    inline          = ["mkdir -p /etc/vsts", "cp /tmp/ubuntu2404.conf /etc/vsts/machine_instance.conf"]
   }
 
   # MAAS cloud-image

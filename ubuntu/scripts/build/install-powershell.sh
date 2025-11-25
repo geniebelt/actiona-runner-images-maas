@@ -4,9 +4,12 @@
 ##  Desc:  Install PowerShell Core
 ################################################################################
 
+# Source the helpers for use with the script
 source $HELPER_SCRIPTS/install.sh
+source $HELPER_SCRIPTS/os.sh
 
-pwshversion=$(get_toolset_value .pwsh.version)
+pwsh_version=$(get_toolset_value .pwsh.version)
 
 # Install Powershell
-apt-get install -y powershell=$pwshversion*
+
+    apt-get install powershell=$pwsh_version*

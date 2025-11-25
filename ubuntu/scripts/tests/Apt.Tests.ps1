@@ -16,6 +16,9 @@ Describe "Apt" {
             "net-tools"    { $toolName = "netstat"; break }
             "mercurial"    { $toolName = "hg"; break }
             "findutils"    { $toolName = "find"; break }
+            "lsb-release"  { $toolName = "lsb_release"; break }
+            "libnss3-tools" { $toolName = "certutil"; break }
+            "systemd-coredump" { $toolName = "coredumpctl"; break }
         }
 
         (Get-Command -Name $toolName).CommandType | Should -BeExactly "Application"

@@ -9,14 +9,14 @@ source $HELPER_SCRIPTS/os.sh
 source $HELPER_SCRIPTS/install.sh
 source $HELPER_SCRIPTS/etc-environment.sh
 
-add_filtered_instalaltion_components() {
+add_filtered_installation_components() {
     local minimum_version=$1
     shift
     local tools_array=("$@")
 
     for item in ${tools_array[@]}; do
-        # Take the last argument after spliting string by ';'' and '-''
-        item_version=$(echo "${item##*[-;]}")
+        # Take the last version number that appears after the last '-' or ';'
+        item_version=$(echo "$item" | grep -oE '[-;][0-9.]+' | grep -oE '[0-9.]+')
 
         # Semver 'comparison'. Add item to components array, if item's version is greater than or equal to minimum version
         if [[ "$(printf "${minimum_version}\n${item_version}\n" | sort -V | head -n1)" == "$minimum_version" ]]; then
@@ -107,14 +107,14 @@ available_platforms=($($SDKMANAGER --list | sed -n '/Available Packages:/,/^$/p'
 all_build_tools=($($SDKMANAGER --list | grep "build-tools;" | cut -d"|" -f 1 | sort -u))
 available_build_tools=$(echo ${all_build_tools[@]//*rc[0-9]/})
 
-add_filtered_instalaltion_components $minimum_platform_version "${available_platforms[@]}"
-add_filtered_instalaltion_components $minimum_build_tool_version "${available_build_tools[@]}"
+add_filtered_installation_components $minimum_platform_version "${available_platforms[@]}"
+add_filtered_installation_components $minimum_build_tool_version "${available_build_tools[@]}"
+
+# Add platform tools to the list of components to install
+components+=("platform-tools")
 
 # Install components
 echo "y" | $SDKMANAGER ${components[@]}
-
-# Old skdmanager from sdk tools doesn't work with Java > 8, set version 8 explicitly
-sed -i "2i export JAVA_HOME=${JAVA_HOME_8_X64}" ${ANDROID_SDK_ROOT}/tools/bin/sdkmanager
 
 # Add required permissions
 chmod -R a+rwx ${ANDROID_SDK_ROOT}

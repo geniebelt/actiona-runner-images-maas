@@ -4,91 +4,71 @@
 ##  Desc:  Install .NET Core SDK
 ################################################################################
 
+# Source the helpers for use with the script
 source $HELPER_SCRIPTS/etc-environment.sh
 source $HELPER_SCRIPTS/install.sh
 source $HELPER_SCRIPTS/os.sh
 
-# Ubuntu 20 doesn't support EOL versions
-LATEST_DOTNET_PACKAGES=$(get_toolset_value '.dotnet.aptPackages[]')
-DOTNET_VERSIONS=$(get_toolset_value '.dotnet.versions[]')
-DOTNET_TOOLS=$(get_toolset_value '.dotnet.tools[].name')
+dotnet_versions=$(get_toolset_value '.dotnet.versions[]')
+dotnet_tools=$(get_toolset_value '.dotnet.tools[].name')
 
 # Disable telemetry
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
-# There is a versions conflict, that leads to
-# Microsoft <-> Canonical repos dependencies mix up.
-# Give Microsoft's repo higher priority to avoid collisions.
-# See: https://github.com/dotnet/core/issues/7699
-
-cat << EOF > /etc/apt/preferences.d/dotnet
-Package: *net*
-Pin: origin packages.microsoft.com
-Pin-Priority: 1001
-EOF
-
+# Install dotnet dependencies
+# https://learn.microsoft.com/en-us/dotnet/core/install/linux-ubuntu-decision#dependencies
 apt-get update
+apt-get install --no-install-recommends \
+    ca-certificates \
+    libc6 \
+    libgcc-s1 \
+    libgssapi-krb5-2 \
+    liblttng-ust1 \
+    libssl3 \
+    libstdc++6 \
+    zlib1g
 
-for latest_package in ${LATEST_DOTNET_PACKAGES[@]}; do
-    echo "Determing if .NET Core ($latest_package) is installed"
-    if ! dpkg -S $latest_package &> /dev/null; then
-        echo "Could not find .NET Core ($latest_package), installing..."
-        apt-get install $latest_package -y
-    else
-        echo ".NET Core ($latest_package) is already installed"
-    fi
-done
+if is_ubuntu22; then
+    apt-get install --no-install-recommends libicu70
+fi
 
-rm /etc/apt/preferences.d/dotnet
+if is_ubuntu24; then
+    apt-get install --no-install-recommends libicu74
+fi
 
-apt-get update
+# Install .NET SDKs and Runtimes
+mkdir -p /usr/share/dotnet
 
-# Get list of all released SDKs from channels which are not end-of-life or preview
 sdks=()
-for version in ${DOTNET_VERSIONS[@]}; do
+for version in ${dotnet_versions[@]}; do
     release_url="https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/${version}/releases.json"
     releases=$(cat "$(download_with_retry "$release_url")")
-    if [[ $version == "6.0" ]]; then
-        sdks=("${sdks[@]}" $(echo "${releases}" | jq -r 'first(.releases[].sdks[]?.version | select(contains("preview") or contains("rc") | not))'))
-    else
-        sdks=("${sdks[@]}" $(echo "${releases}" | jq -r '.releases[].sdk.version | select(contains("preview") or contains("rc") | not)'))
-        sdks=("${sdks[@]}" $(echo "${releases}" | jq -r '.releases[].sdks[]?.version | select(contains("preview") or contains("rc") | not)'))
-    fi
+    sdks=("${sdks[@]}" $(echo "${releases}" | jq -r '.releases[].sdk.version | select(contains("preview") or contains("rc") | not)'))
+    sdks=("${sdks[@]}" $(echo "${releases}" | jq -r '.releases[].sdks[]?.version | select(contains("preview") or contains("rc") | not)'))
 done
 
-sortedSdks=$(echo ${sdks[@]} | tr ' ' '\n' | sort -r | uniq -w 5)
+sorted_sdks=$(echo ${sdks[@]} | tr ' ' '\n' | sort -r | uniq -w 5)
 
-extract_dotnet_sdk() {
-    local ARCHIVE_NAME="$1"
-    set -e
-    dest="./tmp-$(basename -s .tar.gz $ARCHIVE_NAME)"
-    echo "Extracting $ARCHIVE_NAME to $dest"
-    mkdir "$dest" && tar -C "$dest" -xzf "$ARCHIVE_NAME"
-    rsync -qav --remove-source-files "$dest/shared/" /usr/share/dotnet/shared/
-    rsync -qav --remove-source-files "$dest/host/" /usr/share/dotnet/host/
-    rsync -qav --remove-source-files "$dest/sdk/" /usr/share/dotnet/sdk/
-    rm -rf "$dest" "$ARCHIVE_NAME"
-}
+## Download installer from dot.net
+DOTNET_INSTALL_SCRIPT="https://dot.net/v1/dotnet-install.sh"
+install_script_path=$(download_with_retry $DOTNET_INSTALL_SCRIPT)
+chmod +x $install_script_path
 
-# Download/install additional SDKs in parallel
-export -f download_with_retry
-export -f extract_dotnet_sdk
+for sdk in ${sorted_sdks[@]}; do
+    echo "Installing .NET SDK $sdk"
+    $install_script_path --version $sdk --install-dir /usr/share/dotnet --no-path
+done
 
-parallel --jobs 0 --halt soon,fail=1 \
-    'url="https://dotnetcli.blob.core.windows.net/dotnet/Sdk/{}/dotnet-sdk-{}-linux-x64.tar.gz"; \
-    download_with_retry $url' ::: "${sortedSdks[@]}"
+## Dotnet installer doesn't create symlinks to executable or modify PATH
+ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
 
-find . -name "*.tar.gz" | parallel --halt soon,fail=1 'extract_dotnet_sdk {}'
-
-# NuGetFallbackFolder at /usr/share/dotnet/sdk/NuGetFallbackFolder is warmed up by smoke test
-# Additional FTE will just copy to ~/.dotnet/NuGet which provides no benefit on a fungible machine
 set_etc_environment_variable DOTNET_SKIP_FIRST_TIME_EXPERIENCE 1
 set_etc_environment_variable DOTNET_NOLOGO 1
 set_etc_environment_variable DOTNET_MULTILEVEL_LOOKUP 0
 prepend_etc_environment_path '$HOME/.dotnet/tools'
 
-# install dotnet tools
-for dotnet_tool in ${DOTNET_TOOLS[@]}; do
+# Install .Net tools
+for dotnet_tool in ${dotnet_tools[@]}; do
     echo "Installing dotnet tool $dotnet_tool"
     dotnet tool install $dotnet_tool --tool-path '/etc/skel/.dotnet/tools'
 done

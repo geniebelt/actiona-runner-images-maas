@@ -70,8 +70,8 @@ variable "image_folder" {
 }
 
 variable "image_os" {
-  type    = string
-  default = "ubuntu22"
+  type        = string
+  default     = "ubuntu24"
 }
 
 variable "image_version" {

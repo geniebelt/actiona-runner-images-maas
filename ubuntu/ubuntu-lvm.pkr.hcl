@@ -15,7 +15,7 @@ source "qemu" "lvm" {
     ["-device", "virtio-blk-pci,drive=drive0,bootindex=0"],
     ["-device", "virtio-blk-pci,drive=cdrom0,bootindex=1"],
     ["-device", "virtio-blk-pci,drive=drive1,bootindex=2"],
-    ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd"],
+    ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"],
     ["-drive", "if=pflash,format=raw,file=OVMF_VARS.fd"],
     ["-drive", "file=output-lvm/packer-lvm,if=none,id=drive0,cache=writeback,discard=ignore,format=raw"],
     ["-drive", "file=seeds-lvm.iso,format=raw,cache=none,if=none,id=drive1,readonly=on"],
@@ -83,7 +83,7 @@ build {
 
   provisioner "file" {
     destination = "${var.installer_script_folder}/toolset.json"
-    source      = "${path.root}/toolsets/toolset-2204.json"
+    source      = "${path.root}/toolsets/toolset-2404.json"
   }
 
   provisioner "shell" {
@@ -252,7 +252,7 @@ build {
   }
 
   provisioner "file" {
-    destination = "${path.root}/Ubuntu2204-Readme.md"
+    destination = "${path.root}/Ubuntu2404-Readme.md"
     direction   = "download"
     source      = "${var.image_folder}/software-report.md"
   }
@@ -271,12 +271,12 @@ build {
 
   provisioner "file" {
     destination = "/tmp/"
-    source      = "${path.root}/assets/ubuntu2204.conf"
+    source      = "${path.root}/assets/ubuntu2404.conf"
   }
 
   provisioner "shell" {
     execute_command = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
-    inline          = ["mkdir -p /etc/vsts", "cp /tmp/ubuntu2204.conf /etc/vsts/machine_instance.conf"]
+    inline          = ["mkdir -p /etc/vsts", "cp /tmp/ubuntu2404.conf /etc/vsts/machine_instance.conf"]
   }
 
   provisioner "file" {

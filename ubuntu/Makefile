@@ -6,7 +6,7 @@ PACKER ?= packer
 PACKER_LOG ?= 0
 export PACKER_LOG
 
-SERIES ?= jammy
+SERIES ?= noble
 URL ?= http://releases.ubuntu.com
 SUMS ?= SHA256SUMS
 
@@ -31,7 +31,7 @@ seeds-lvm.iso: user-data-lvm meta-data
 seeds-flat.iso: user-data-flat meta-data
 	cloud-localds $@ $^
 
-OVMF_VARS.fd: /usr/share/OVMF/OVMF_VARS.fd
+OVMF_VARS.fd: /usr/share/OVMF/OVMF_VARS_4M.fd
 	cp -v $< $@
 
 custom-cloudimg.tar.gz: check-deps clean

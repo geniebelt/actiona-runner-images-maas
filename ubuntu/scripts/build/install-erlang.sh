@@ -7,23 +7,33 @@
 # Source the helpers for use with the script
 source $HELPER_SCRIPTS/install.sh
 
-source_list=/etc/apt/sources.list.d/eslerlang.list
-source_key=/usr/share/keyrings/eslerlang.gpg
-
-# Install Erlang
-wget -q -O - https://packages.erlang-solutions.com/ubuntu/erlang_solutions.asc | gpg --dearmor > $source_key
-echo "deb [signed-by=$source_key]  https://packages.erlang-solutions.com/ubuntu $(lsb_release -cs) contrib" > $source_list
+# Install prerequisites
 apt-get update
+apt-get install -y curl gnupg apt-transport-https
 
-apt-get install --no-install-recommends esl-erlang
+# Team RabbitMQ's main signing key
+curl -1sLf "https://keys.openpgp.org/vks/v1/by-fingerprint/0A9AF2115F4687BD29803A206B73A36E6026DFCA" | gpg --dearmor | tee /usr/share/keyrings/com.rabbitmq.team.gpg > /dev/null
+
+# Cloudsmith: modern Erlang repository
+curl -1sLf https://dl.cloudsmith.io/public/rabbitmq/rabbitmq-erlang/gpg.E495BB49CC4BBE5B.key | gpg --dearmor | tee /usr/share/keyrings/rabbitmq.E495BB49CC4BBE5B.gpg > /dev/null
+
+# Add apt repository
+echo "deb [signed-by=/usr/share/keyrings/rabbitmq.E495BB49CC4BBE5B.gpg] https://dl.cloudsmith.io/public/rabbitmq/rabbitmq-erlang/deb/ubuntu $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/rabbitmq.list
+
+# Add preference file (policy)
+cat <<EOF > /etc/apt/preferences.d/rabbitmq-erlang
+Package: erlang*
+Pin: origin dl.cloudsmith.io
+Pin-Priority: 1000
+EOF
+
+# Update and install
+apt-get update
+apt-get install -y erlang
 
 # Install rebar3
 rebar3_url="https://github.com/erlang/rebar3/releases/latest/download/rebar3"
 rebar3_binary_path=$(download_with_retry "$rebar3_url")
 install "$rebar3_binary_path" /usr/local/bin/rebar3
-
-# Clean up source list
-rm $source_list
-rm $source_key
 
 invoke_tests "Tools" "erlang"
